@@ -1,6 +1,6 @@
 {
   "name": "cashflow-math",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Zero-dependency TypeScript Time-Value-of-Money (Brent-bracketed XIRR, XNPV, IRR, MIRR, PMT, RATE) and Quantitative Portfolio Risk & Return Analytics (TWRR, CAGR, Sharpe, Sortino, Calmar, Max Drawdown, Ulcer Index, VaR/CVaR, Beta/Alpha).",
   "license": "MIT",
   "author": "vovanmix",
@@ -16,7 +16,8 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "llms.txt"
   ],
   "engines": {
     "node": ">=18.18.0"

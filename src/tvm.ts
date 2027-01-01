@@ -9,7 +9,10 @@ export interface DatedCashflow {
 export type PaymentTiming = 'end' | 'begin';
 
 function toUtcDayMs(d: string | Date | number): number {
-  if (typeof d === 'number') return d;
+  if (typeof d === 'number') {
+    if (!Number.isFinite(d)) throw new RangeError(`Invalid numeric date: ${d}`);
+    return d;
+  }
   if (d instanceof Date) {
     return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
   }
@@ -65,6 +68,12 @@ export function irr(values: readonly number[], guess = 0.1): number {
 }
 
 export function mirr(values: readonly number[], financeRate: number, reinvestRate: number): number {
+  if (!Number.isFinite(financeRate) || financeRate <= -1) {
+    throw new RangeError(`MIRR financeRate must be finite and > -1, got ${financeRate}`);
+  }
+  if (!Number.isFinite(reinvestRate) || reinvestRate <= -1) {
+    throw new RangeError(`MIRR reinvestRate must be finite and > -1, got ${reinvestRate}`);
+  }
   assertPositiveAndNegative(values);
   const n = values.length - 1;
   if (n < 1) throw new Error('MIRR requires at least 2 periods.');
@@ -89,8 +98,13 @@ export function xnpv(
   cashflows: readonly DatedCashflow[],
   options: { daysPerYear?: number } = {},
 ): number {
+  const dpy = options.daysPerYear ?? 365;
+  if (!Number.isFinite(dpy) || dpy <= 0) throw new RangeError(`XNPV daysPerYear must be finite and > 0, got ${dpy}`);
   if (cashflows.length === 0) return 0;
-  if (rate <= -1) throw new Error('XNPV discount rate must be > -1.');
+  if (!Number.isFinite(rate) || rate <= -1) throw new RangeError('XNPV discount rate must be finite and > -1.');
+  for (const cf of cashflows) {
+    if (!Number.isFinite(cf.amount)) throw new RangeError(`XNPV cashflow amount must be finite, got ${cf.amount}`);
+  }
   const basis = options.daysPerYear ?? 365.0;
   const sorted = cashflows
     .map((c) => ({ amount: c.amount, ms: toUtcDayMs(c.date) }))
@@ -111,8 +125,17 @@ export function xirr(
   cashflows: readonly DatedCashflow[],
   options: { guess?: number; daysPerYear?: number } = {},
 ): number {
+  const dpyCheck = options.daysPerYear ?? 365;
+  if (!Number.isFinite(dpyCheck) || dpyCheck <= 0) throw new RangeError(`XIRR daysPerYear must be finite and > 0, got ${dpyCheck}`);
   if (cashflows.length < 2) {
     throw new Error('XIRR requires at least 2 dated cashflows.');
+  }
+  const dayMsList = cashflows.map((c) => {
+    if (!Number.isFinite(c.amount)) throw new RangeError(`XIRR cashflow amount must be finite, got ${c.amount}`);
+    return toUtcDayMs(c.date);
+  });
+  if (dayMsList.every((ms) => ms === dayMsList[0])) {
+    throw new Error('XIRR requires cashflows spanning at least two distinct dates.');
   }
   assertPositiveAndNegative(cashflows.map((c) => c.amount));
   const basis = options.daysPerYear ?? 365.0;
@@ -163,7 +186,9 @@ export function pv(rate: number, nper: number, pmtVal: number, fvVal = 0, when: 
 }
 
 export function pmt(rate: number, nper: number, pvVal: number, fvVal = 0, when: PaymentTiming = 'end'): number {
-  if (nper === 0) throw new Error('nper must be non-zero.');
+  if (!Number.isFinite(rate) || rate <= -1) throw new RangeError(`pmt rate must be finite and > -1, got ${rate}`);
+  if (!Number.isFinite(nper) || nper === 0) throw new RangeError('pmt requires finite non-zero nper.');
+  if (!Number.isFinite(pvVal) || !Number.isFinite(fvVal)) throw new RangeError('pmt pvVal and fvVal must be finite.');
   const w = when === 'begin' ? 1 : 0;
   if (Math.abs(rate) < 1e-12) {
     return -(pvVal + fvVal) / nper;

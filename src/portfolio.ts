@@ -63,7 +63,10 @@ export function sharpeRatio(
 ): number {
   if (periodicReturns.length < 2) return 0;
   const ppy = options.periodsPerYear ?? 252;
-  const rfPerPeriod = (1 + (options.riskFreeRateAnnual ?? 0)) ** (1 / ppy) - 1;
+  const rfAnnual = options.riskFreeRateAnnual ?? 0;
+  if (!Number.isFinite(ppy) || ppy <= 0) throw new RangeError(`periodsPerYear must be finite and > 0, got ${ppy}`);
+  if (!Number.isFinite(rfAnnual) || rfAnnual <= -1) throw new RangeError(`riskFreeRateAnnual must be finite and > -1, got ${rfAnnual}`);
+  const rfPerPeriod = (1 + rfAnnual) ** (1 / ppy) - 1;
   const excess = periodicReturns.map((r) => r - rfPerPeriod);
   const sd = sampleStdDev(excess);
   if (sd === 0) return 0;
@@ -80,7 +83,10 @@ export function sortinoRatio(
 ): number {
   if (periodicReturns.length === 0) return 0;
   const ppy = options.periodsPerYear ?? 252;
-  const mar = (1 + (options.targetReturnAnnual ?? 0)) ** (1 / ppy) - 1;
+  const marAnnual = options.targetReturnAnnual ?? 0;
+  if (!Number.isFinite(ppy) || ppy <= 0) throw new RangeError(`periodsPerYear must be finite and > 0, got ${ppy}`);
+  if (!Number.isFinite(marAnnual) || marAnnual <= -1) throw new RangeError(`targetReturnAnnual must be finite and > -1, got ${marAnnual}`);
+  const mar = (1 + marAnnual) ** (1 / ppy) - 1;
   let downsideSq = 0;
   let excessSum = 0;
   for (const r of periodicReturns) {
@@ -156,6 +162,7 @@ export function maxDrawdown(equityCurve: readonly number[]): DrawdownSummary {
 }
 
 export function calmarRatio(periodicReturns: readonly number[], periodsPerYear = 252): number {
+  if (!Number.isFinite(periodsPerYear) || periodsPerYear <= 0) throw new RangeError(`periodsPerYear must be finite and > 0, got ${periodsPerYear}`);
   if (periodicReturns.length === 0) return 0;
   const curve = equityCurveFromReturns(periodicReturns, 1);
   const endEq = curve[curve.length - 1]!;
@@ -180,6 +187,9 @@ export function ulcerIndex(equityCurve: readonly number[]): number {
  * Historical Value-at-Risk (positive loss fraction at `confidence`, e.g. 0.95 -> 5th percentile loss).
  */
 export function historicalVaR(periodicReturns: readonly number[], confidence = 0.95): number {
+  if (!Number.isFinite(confidence) || confidence <= 0 || confidence >= 1) {
+    throw new RangeError(`confidence must be in (0, 1), got ${confidence}`);
+  }
   if (periodicReturns.length === 0) return 0;
   const sorted = [...periodicReturns].sort((a, b) => a - b);
   const cutoffIdx = Math.max(0, Math.min(sorted.length - 1, Math.floor((1 - confidence) * sorted.length)));
@@ -190,6 +200,9 @@ export function historicalVaR(periodicReturns: readonly number[], confidence = 0
  * Historical Conditional Value-at-Risk / Expected Shortfall (average loss in the worst `1 - confidence` tail).
  */
 export function historicalCVaR(periodicReturns: readonly number[], confidence = 0.95): number {
+  if (!Number.isFinite(confidence) || confidence <= 0 || confidence >= 1) {
+    throw new RangeError(`confidence must be in (0, 1), got ${confidence}`);
+  }
   if (periodicReturns.length === 0) return 0;
   const sorted = [...periodicReturns].sort((a, b) => a - b);
   const tailCount = Math.max(1, Math.floor((1 - confidence) * sorted.length));
@@ -205,7 +218,10 @@ export function betaAlpha(
   const n = Math.min(portfolioReturns.length, benchmarkReturns.length);
   if (n < 2) return { beta: 0, alphaAnnual: 0 };
   const ppy = options.periodsPerYear ?? 252;
-  const rf = (1 + (options.riskFreeRateAnnual ?? 0)) ** (1 / ppy) - 1;
+  const rfAnnual = options.riskFreeRateAnnual ?? 0;
+  if (!Number.isFinite(ppy) || ppy <= 0) throw new RangeError(`periodsPerYear must be finite and > 0, got ${ppy}`);
+  if (!Number.isFinite(rfAnnual) || rfAnnual <= -1) throw new RangeError(`riskFreeRateAnnual must be finite and > -1, got ${rfAnnual}`);
+  const rf = (1 + rfAnnual) ** (1 / ppy) - 1;
 
   const pEx = portfolioReturns.slice(0, n).map((r) => r - rf);
   const bEx = benchmarkReturns.slice(0, n).map((r) => r - rf);
