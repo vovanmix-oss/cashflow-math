@@ -40,7 +40,7 @@ function assertPositiveAndNegative(amounts: readonly number[]): void {
 }
 
 export function npv(rate: number, values: readonly number[]): number {
-  if (rate <= -1) throw new Error('Discount rate must be > -1.');
+  if (!Number.isFinite(rate) || rate <= -1) throw new RangeError(`Discount rate must be finite and > -1, got ${rate}`);
   let sum = 0;
   for (let t = 0; t < values.length; t++) {
     sum += (values[t] ?? 0) / (1 + rate) ** (t + 1);
@@ -205,7 +205,7 @@ export function ipmt(
   fvVal = 0,
   when: PaymentTiming = 'end',
 ): number {
-  if (per < 1 || per > nper) throw new Error(`Period ${per} outside [1, ${nper}]`);
+  if (!Number.isInteger(per) || !Number.isFinite(nper) || per < 1 || per > nper) throw new RangeError(`Period ${per} must be an integer in [1, ${nper}]`);
   if (when === 'begin' && per === 1) return 0;
   const totalPmt = pmt(rate, nper, pvVal, fvVal, when);
   const balanceBefore =
@@ -238,7 +238,8 @@ export function rate(
   when: PaymentTiming = 'end',
   guess = 0.05,
 ): number {
-  if (nper <= 0) throw new Error('nper must be > 0');
+  if (!Number.isFinite(nper) || nper <= 0) throw new RangeError('rate requires finite nper > 0');
+  if (!Number.isFinite(pmtVal) || !Number.isFinite(pvVal) || !Number.isFinite(fvVal)) throw new RangeError('rate inputs must be finite');
   const w = when === 'begin' ? 1 : 0;
 
   const f = (r: number): number => {

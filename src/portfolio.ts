@@ -38,8 +38,8 @@ export function twrr(periods: readonly SubPeriodValuation[]): number {
   for (const p of periods) {
     const flow = p.netFlow ?? 0;
     const base = p.startValue + flow;
-    if (base <= 0) {
-      throw new Error('Sub-period startValue + netFlow must be > 0 for TWRR.');
+    if (!Number.isFinite(base) || !Number.isFinite(p.endValue) || base <= 0) {
+      throw new RangeError('Sub-period startValue + netFlow must be finite and > 0 for TWRR.');
     }
     growth *= p.endValue / base;
   }
@@ -47,13 +47,14 @@ export function twrr(periods: readonly SubPeriodValuation[]): number {
 }
 
 export function cagr(startValue: number, endValue: number, years: number): number {
-  if (startValue <= 0 || endValue < 0 || years <= 0) {
-    throw new Error('CAGR requires startValue > 0, endValue >= 0, and years > 0.');
+  if (!Number.isFinite(startValue) || !Number.isFinite(endValue) || !Number.isFinite(years) || startValue <= 0 || endValue < 0 || years <= 0) {
+    throw new RangeError('CAGR requires finite startValue > 0, endValue >= 0, and years > 0.');
   }
   return (endValue / startValue) ** (1 / years) - 1;
 }
 
 export function annualizedVolatility(periodicReturns: readonly number[], periodsPerYear = 252): number {
+  if (!Number.isFinite(periodsPerYear) || periodsPerYear <= 0) throw new RangeError(`periodsPerYear must be finite and > 0, got ${periodsPerYear}`);
   return sampleStdDev(periodicReturns) * Math.sqrt(periodsPerYear);
 }
 

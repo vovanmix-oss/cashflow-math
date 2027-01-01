@@ -1,12 +1,8 @@
 # cashflow-math
 
-> Zero-dependency TypeScript financial mathematics library: XIRR, XNPV, IRR, MIRR, PMT, amortization schedules, CAGR, TWRR, Sharpe, Sortino, Max Drawdown, Calmar, Ulcer Index, Historical VaR/CVaR, and Beta/Alpha.
+> Zero-dependency TypeScript financial mathematics & quantitative portfolio analytics library: XIRR, XNPV, IRR, MIRR, NPV, FV, PV, PMT, IPMT, PPMT, RATE, TWRR, CAGR, Sharpe, Sortino, Max Drawdown, Calmar, Ulcer Index, Historical VaR/CVaR, and Beta/Alpha.
 
 ## Primary Exports
-- Time value of money (`src/tvm.ts`): `npv`, `irr`, `mirr`, `xnpv`, `xirr`, `cagr`, `pmt`, `amortizationSchedule`
+- Time value of money (`src/tvm.ts`): `npv`, `irr`, `mirr`, `xnpv`, `xirr`, `fv`, `pv`, `pmt`, `ipmt`, `ppmt`, `rate`
 - Root finding (`src/solver.ts`): `solveRateBounded`
-- Portfolio analytics (`src/portfolio.ts`): `twrr`, `equityCurveFromReturns`, `drawdownSeries`, `maxDrawdown`, `sharpeRatio`, `sortinoRatio`, `calmarRatio`, `ulcerIndex`, `historicalVaR`, `historicalCVaR`, `betaAlpha`
-
-## Guarantees
-- Zero runtime dependencies, strict TypeScript ESM + CJS types.
-- Deterministic Newton-Raphson + Brent hybrid root solving with strict domain validation on rates (`> -1`), dates, `daysPerYear` (`> 0`), and confidence intervals `(0, 1)`.
+- Portfolio analytics (`src/portfolio.ts`): `mean`, `sampleStdDev`, `twrr`, `cagr`, `annualizedVolatility`, `sharpeRatio`, `sortinoRatio`, `equityCurveFromReturns`, `drawdownSeries`, `maxDrawdown`, `calmarRatio`, `ulcerIndex`, `historicalVaR`, `historicalCVaR`, `betaAlpha`
