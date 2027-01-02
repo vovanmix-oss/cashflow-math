@@ -12,7 +12,16 @@ export interface DrawdownSummary {
   recoveryIndex: number | null;
 }
 
+function assertFiniteSeries(label: string, values: readonly number[]): void {
+  for (let i = 0; i < values.length; i++) {
+    if (!Number.isFinite(values[i])) {
+      throw new RangeError(`${label} requires finite numbers, got ${values[i]} at index ${i}`);
+    }
+  }
+}
+
 export function mean(values: readonly number[]): number {
+  assertFiniteSeries('mean', values);
   if (values.length === 0) return 0;
   let sum = 0;
   for (const v of values) sum += v;
@@ -20,6 +29,7 @@ export function mean(values: readonly number[]): number {
 }
 
 export function sampleStdDev(values: readonly number[]): number {
+  assertFiniteSeries('sampleStdDev', values);
   if (values.length < 2) return 0;
   const m = mean(values);
   let sq = 0;
@@ -62,6 +72,7 @@ export function sharpeRatio(
   periodicReturns: readonly number[],
   options: { riskFreeRateAnnual?: number; periodsPerYear?: number } = {},
 ): number {
+  assertFiniteSeries('sharpeRatio', periodicReturns);
   if (periodicReturns.length < 2) return 0;
   const ppy = options.periodsPerYear ?? 252;
   const rfAnnual = options.riskFreeRateAnnual ?? 0;
@@ -82,6 +93,7 @@ export function sortinoRatio(
   periodicReturns: readonly number[],
   options: { targetReturnAnnual?: number; periodsPerYear?: number } = {},
 ): number {
+  assertFiniteSeries('sortinoRatio', periodicReturns);
   if (periodicReturns.length === 0) return 0;
   const ppy = options.periodsPerYear ?? 252;
   const marAnnual = options.targetReturnAnnual ?? 0;
@@ -101,6 +113,8 @@ export function sortinoRatio(
 }
 
 export function equityCurveFromReturns(periodicReturns: readonly number[], initialEquity = 1): number[] {
+  if (!Number.isFinite(initialEquity) || initialEquity <= 0) throw new RangeError(`initialEquity must be finite and > 0, got ${initialEquity}`);
+  assertFiniteSeries('equityCurveFromReturns', periodicReturns);
   const curve = [initialEquity];
   let eq = initialEquity;
   for (const r of periodicReturns) {
@@ -111,6 +125,7 @@ export function equityCurveFromReturns(periodicReturns: readonly number[], initi
 }
 
 export function drawdownSeries(equityCurve: readonly number[]): number[] {
+  assertFiniteSeries('drawdownSeries', equityCurve);
   let peak = -Infinity;
   return equityCurve.map((val) => {
     if (val > peak) peak = val;
@@ -119,6 +134,7 @@ export function drawdownSeries(equityCurve: readonly number[]): number[] {
 }
 
 export function maxDrawdown(equityCurve: readonly number[]): DrawdownSummary {
+  assertFiniteSeries('maxDrawdown', equityCurve);
   if (equityCurve.length === 0) {
     return { maxDrawdown: 0, peakIndex: 0, troughIndex: 0, recoveryIndex: null };
   }
@@ -188,6 +204,7 @@ export function ulcerIndex(equityCurve: readonly number[]): number {
  * Historical Value-at-Risk (positive loss fraction at `confidence`, e.g. 0.95 -> 5th percentile loss).
  */
 export function historicalVaR(periodicReturns: readonly number[], confidence = 0.95): number {
+  assertFiniteSeries('historicalVaR', periodicReturns);
   if (!Number.isFinite(confidence) || confidence <= 0 || confidence >= 1) {
     throw new RangeError(`confidence must be in (0, 1), got ${confidence}`);
   }
@@ -201,6 +218,7 @@ export function historicalVaR(periodicReturns: readonly number[], confidence = 0
  * Historical Conditional Value-at-Risk / Expected Shortfall (average loss in the worst `1 - confidence` tail).
  */
 export function historicalCVaR(periodicReturns: readonly number[], confidence = 0.95): number {
+  assertFiniteSeries('historicalCVaR', periodicReturns);
   if (!Number.isFinite(confidence) || confidence <= 0 || confidence >= 1) {
     throw new RangeError(`confidence must be in (0, 1), got ${confidence}`);
   }
@@ -216,6 +234,8 @@ export function betaAlpha(
   benchmarkReturns: readonly number[],
   options: { riskFreeRateAnnual?: number; periodsPerYear?: number } = {},
 ): { beta: number; alphaAnnual: number } {
+  assertFiniteSeries('betaAlpha portfolioReturns', portfolioReturns);
+  assertFiniteSeries('betaAlpha benchmarkReturns', benchmarkReturns);
   const n = Math.min(portfolioReturns.length, benchmarkReturns.length);
   if (n < 2) return { beta: 0, alphaAnnual: 0 };
   const ppy = options.periodsPerYear ?? 252;

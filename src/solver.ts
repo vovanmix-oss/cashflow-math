@@ -99,6 +99,9 @@ export function solveRateBounded(
   upperBound = 10_000,
   tol = 1e-10,
 ): number {
+  if (!Number.isFinite(guess) || !Number.isFinite(lowerBound) || !Number.isFinite(upperBound) || !Number.isFinite(tol) || tol <= 0 || lowerBound >= upperBound) {
+    throw new RangeError('solveRateBounded requires finite bounds (lowerBound < upperBound), finite guess, and tol > 0.');
+  }
   // Fast safeguarded Newton try from caller's guess
   let x = Math.min(upperBound, Math.max(lowerBound + 1e-6, guess));
   for (let i = 0; i < 40; i++) {
@@ -109,7 +112,13 @@ export function solveRateBounded(
     if (!Number.isFinite(dfx) || Math.abs(dfx) < 1e-15) break;
     const next = x - fx / dfx;
     if (next <= lowerBound || next > upperBound) break;
-    if (Math.abs(next - x) < tol) return next;
+    if (Math.abs(next - x) < tol) {
+      const fNext = f(next);
+      if (Number.isFinite(fNext) && (Math.abs(fNext) <= Math.max(tol * 1000, 1e-7) || fx * fNext <= 0)) {
+        return next;
+      }
+      break;
+    }
     x = next;
   }
 
@@ -149,5 +158,5 @@ export function solveRateBounded(
     return Math.abs(m1 - guess) - Math.abs(m2 - guess);
   });
   const chosen = brackets[0]!;
-  return brentRoot(f, chosen[0], chosen[1], tol);
+  return brentRoot(f, chosen[0], chosen[1], Math.min(tol, 1e-14));
 }

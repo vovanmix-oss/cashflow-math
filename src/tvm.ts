@@ -8,21 +8,39 @@ export interface DatedCashflow {
 
 export type PaymentTiming = 'end' | 'begin';
 
+function assertFiniteNumbers(label: string, nums: readonly number[]): void {
+  for (let i = 0; i < nums.length; i++) {
+    if (!Number.isFinite(nums[i])) {
+      throw new RangeError(`${label} requires finite numbers, got ${nums[i]} at index ${i}`);
+    }
+  }
+}
+
 function toUtcDayMs(d: string | Date | number): number {
   if (typeof d === 'number') {
     if (!Number.isFinite(d)) throw new RangeError(`Invalid numeric date: ${d}`);
     return d;
   }
   if (d instanceof Date) {
+    if (!Number.isFinite(d.getTime())) throw new RangeError('Invalid Date instance in cashflow');
     return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
   }
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d.trim());
+  const trimmed = d.trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
   if (m) {
-    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    const day = Number(m[3]);
+    const ms = Date.UTC(y, mo - 1, day);
+    const check = new Date(ms);
+    if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== day) {
+      throw new RangeError(`Invalid calendar date '${d}'`);
+    }
+    return ms;
   }
-  const parsed = Date.parse(d);
+  const parsed = Date.parse(trimmed);
   if (!Number.isFinite(parsed)) {
-    throw new Error(`Invalid cashflow date '${d}'`);
+    throw new RangeError(`Invalid cashflow date '${d}'`);
   }
   return parsed;
 }
@@ -41,6 +59,7 @@ function assertPositiveAndNegative(amounts: readonly number[]): void {
 
 export function npv(rate: number, values: readonly number[]): number {
   if (!Number.isFinite(rate) || rate <= -1) throw new RangeError(`Discount rate must be finite and > -1, got ${rate}`);
+  assertFiniteNumbers('npv values', values);
   let sum = 0;
   for (let t = 0; t < values.length; t++) {
     sum += (values[t] ?? 0) / (1 + rate) ** (t + 1);
@@ -49,6 +68,8 @@ export function npv(rate: number, values: readonly number[]): number {
 }
 
 export function irr(values: readonly number[], guess = 0.1): number {
+  if (!Number.isFinite(guess)) throw new RangeError(`irr guess must be finite, got ${guess}`);
+  assertFiniteNumbers('irr values', values);
   assertPositiveAndNegative(values);
   const f = (r: number): number => {
     let acc = 0;
@@ -74,6 +95,7 @@ export function mirr(values: readonly number[], financeRate: number, reinvestRat
   if (!Number.isFinite(reinvestRate) || reinvestRate <= -1) {
     throw new RangeError(`MIRR reinvestRate must be finite and > -1, got ${reinvestRate}`);
   }
+  assertFiniteNumbers('mirr values', values);
   assertPositiveAndNegative(values);
   const n = values.length - 1;
   if (n < 1) throw new Error('MIRR requires at least 2 periods.');
@@ -168,21 +190,25 @@ export function xirr(
 }
 
 export function fv(rate: number, nper: number, pmtVal: number, pvVal = 0, when: PaymentTiming = 'end'): number {
+  if (!Number.isFinite(rate) || rate <= -1) throw new RangeError(`fv rate must be finite and > -1, got ${rate}`);
+  assertFiniteNumbers('fv inputs', [nper, pmtVal, pvVal]);
   const w = when === 'begin' ? 1 : 0;
   if (Math.abs(rate) < 1e-12) {
-    return -(pvVal + pmtVal * nper);
+    return -(pvVal + pmtVal * nper) + 0;
   }
   const factor = (1 + rate) ** nper;
-  return -(pvVal * factor + (pmtVal * (1 + rate * w) * (factor - 1)) / rate);
+  return -(pvVal * factor + (pmtVal * (1 + rate * w) * (factor - 1)) / rate) + 0;
 }
 
 export function pv(rate: number, nper: number, pmtVal: number, fvVal = 0, when: PaymentTiming = 'end'): number {
+  if (!Number.isFinite(rate) || rate <= -1) throw new RangeError(`pv rate must be finite and > -1, got ${rate}`);
+  assertFiniteNumbers('pv inputs', [nper, pmtVal, fvVal]);
   const w = when === 'begin' ? 1 : 0;
   if (Math.abs(rate) < 1e-12) {
-    return -(fvVal + pmtVal * nper);
+    return -(fvVal + pmtVal * nper) + 0;
   }
   const factor = (1 + rate) ** nper;
-  return -(fvVal + (pmtVal * (1 + rate * w) * (factor - 1)) / rate) / factor;
+  return -(fvVal + (pmtVal * (1 + rate * w) * (factor - 1)) / rate) / factor + 0;
 }
 
 export function pmt(rate: number, nper: number, pvVal: number, fvVal = 0, when: PaymentTiming = 'end'): number {
@@ -191,10 +217,10 @@ export function pmt(rate: number, nper: number, pvVal: number, fvVal = 0, when: 
   if (!Number.isFinite(pvVal) || !Number.isFinite(fvVal)) throw new RangeError('pmt pvVal and fvVal must be finite.');
   const w = when === 'begin' ? 1 : 0;
   if (Math.abs(rate) < 1e-12) {
-    return -(pvVal + fvVal) / nper;
+    return -(pvVal + fvVal) / nper + 0;
   }
   const factor = (1 + rate) ** nper;
-  return (-rate * (fvVal + pvVal * factor)) / ((1 + rate * w) * (factor - 1));
+  return (-rate * (fvVal + pvVal * factor)) / ((1 + rate * w) * (factor - 1)) + 0;
 }
 
 export function ipmt(
@@ -210,9 +236,9 @@ export function ipmt(
   const totalPmt = pmt(rate, nper, pvVal, fvVal, when);
   const balanceBefore =
     when === 'begin'
-      ? fv(rate, per - 2, totalPmt, pvVal, 'begin') + totalPmt
+      ? fv(rate, per - 2, totalPmt, pvVal, 'begin') - totalPmt
       : fv(rate, per - 1, totalPmt, pvVal, 'end');
-  return balanceBefore * rate;
+  return balanceBefore * rate + 0;
 }
 
 export function ppmt(
@@ -223,7 +249,7 @@ export function ppmt(
   fvVal = 0,
   when: PaymentTiming = 'end',
 ): number {
-  return pmt(rate, nper, pvVal, fvVal, when) - ipmt(rate, per, nper, pvVal, fvVal, when);
+  return pmt(rate, nper, pvVal, fvVal, when) - ipmt(rate, per, nper, pvVal, fvVal, when) + 0;
 }
 
 /**
