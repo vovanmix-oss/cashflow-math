@@ -1,8 +1,19 @@
 # cashflow-math
 
-> Zero-dependency TypeScript financial mathematics & quantitative portfolio analytics library: XIRR, XNPV, IRR, MIRR, NPV, FV, PV, PMT, IPMT, PPMT, RATE, TWRR, CAGR, Sharpe, Sortino, Max Drawdown, Calmar, Ulcer Index, Historical VaR/CVaR, and Beta/Alpha.
+> Zero-dependency TypeScript Time-Value-of-Money (safeguarded Newton + Brent-Dekker `XIRR`, `XNPV`, `IRR`, `MIRR`, multi-root `findAllIrrRoots`/`findAllXirrRoots`, ordinary & annuity-due `PMT`/`IPMT`/`PPMT`/`RATE`), Institutional Fixed-Income (`dayCountFraction` across `ACT/360`, `ACT/365F`, `ACT/ACT-ISDA`, `30/360-US`, `bondPrice`, `bondYtm`, `macaulayDuration`, `modifiedDuration`, `convexity`), and Quantitative Portfolio Risk Analytics (`TWRR`, `CAGR`, `Sharpe`, `Sortino`, `Calmar`, `MaxDrawdown`, `UlcerIndex`, `VaR`/`CVaR`, `Beta`/`Alpha`).
 
-## Primary Exports
-- Time value of money (`src/tvm.ts`): `npv`, `irr`, `mirr`, `xnpv`, `xirr`, `fv`, `pv`, `pmt`, `ipmt`, `ppmt`, `rate`
-- Root finding (`src/solver.ts`): `solveRateBounded`
-- Portfolio analytics (`src/portfolio.ts`): `mean`, `sampleStdDev`, `twrr`, `cagr`, `annualizedVolatility`, `sharpeRatio`, `sortinoRatio`, `equityCurveFromReturns`, `drawdownSeries`, `maxDrawdown`, `calmarRatio`, `ulcerIndex`, `historicalVaR`, `historicalCVaR`, `betaAlpha`
+## Exports (`import { ... } from 'cashflow-math'`)
+- **Root Solvers & Multi-Root Detection:** `brentRoot`, `solveRateBounded`, `countSignChanges`, `findAllIrrRoots`, `findAllXirrRoots`
+- **Time-Value-of-Money (TVM):** `npv`, `irr`, `mirr`, `xnpv`, `xirr`, `fv`, `pv`, `pmt`, `ipmt`, `ppmt`, `rate` (`when: 'end' | 'begin'`)
+- **Fixed-Income & Day-Count Conventions:** `dayCountFraction` (`'ACT/360' | 'ACT/365F' | 'ACT/ACT-ISDA' | '30/360-US'`), `bondPrice`, `bondYtm`, `macaulayDuration`, `modifiedDuration`, `convexity`
+- **Portfolio Risk & Return:** `mean`, `sampleStdDev`, `twrr`, `cagr`, `annualizedVolatility`, `sharpeRatio`, `sortinoRatio`, `equityCurveFromReturns`, `drawdownSeries`, `maxDrawdown`, `calmarRatio`, `ulcerIndex`, `historicalVaR`, `historicalCVaR`, `betaAlpha`
+
+## CLI (`npx cashflow-math`)
+- `cashflow-math xirr [file|-] [--json]`
+- `cashflow-math roots [file|-] [--dated] [--json]`
+- `cashflow-math xnpv <rate> [file|-] [--json]`
+- `cashflow-math pmt <rate> <nper> <pv> [fv] [--begin] [--json]`
+- `cashflow-math rate <nper> <pmt> <pv> [fv] [--begin] [--json]`
+- `cashflow-math bond <couponRate> <periods> (--price <p> | --ytm <y>) [--face 100] [--freq 2] [--json]`
+- `cashflow-math risk [file|-] [--rf <rate>] [--ppy <n>] [--json]`
+- Exit codes: `0` success, `1` math/domain error, `2` usage or I/O error.

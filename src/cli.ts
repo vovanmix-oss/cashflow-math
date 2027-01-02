@@ -1,13 +1,21 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import {
+  type BondSpec,
   type DatedCashflow,
   annualizedVolatility,
+  bondPrice,
+  bondYtm,
   calmarRatio,
+  convexity,
   equityCurveFromReturns,
+  findAllIrrRoots,
+  findAllXirrRoots,
   historicalCVaR,
   historicalVaR,
+  macaulayDuration,
   maxDrawdown,
+  modifiedDuration,
   pmt,
   rate,
   sharpeRatio,
@@ -20,13 +28,15 @@ import {
 function printHelp(): void {
   process.stdout.write(
     [
-      'cashflow-math — Zero-dependency TVM & quantitative portfolio analytics CLI',
+      'cashflow-math — Zero-dependency TVM, multi-root IRR, fixed-income & portfolio analytics CLI',
       '',
       'Usage:',
       '  cashflow-math xirr [file|-] [--json]                  (JSON array of {date, amount})',
+      '  cashflow-math roots [file|-] [--dated] [--json]       (Find all real IRR / XIRR roots)',
       '  cashflow-math xnpv <rate> [file|-] [--json]',
       '  cashflow-math pmt <rate> <nper> <pv> [fv] [--begin] [--json]',
       '  cashflow-math rate <nper> <pmt> <pv> [fv] [--begin] [--json]',
+      '  cashflow-math bond <couponRate> <periods> [--price <p>|--ytm <y>] [--face 100] [--freq 2] [--json]',
       '  cashflow-math risk [file|-] [--rf <rate>] [--ppy <n>] [--json] (JSON array of periodic returns)',
       '',
       'Exit codes: 0 = ok, 1 = math/domain error (no root / invalid domain), 2 = usage or I/O error.',
@@ -60,17 +70,30 @@ function main(): void {
   }
   const jsonMode = rawArgs.includes('--json');
   const beginMode = rawArgs.includes('--begin');
+  const datedMode = rawArgs.includes('--dated');
   let rf = 0;
   let ppy = 252;
+  let priceOpt: number | undefined;
+  let ytmOpt: number | undefined;
+  let face = 100;
+  let freq: 1 | 2 | 4 | 12 = 2;
   const positional: string[] = [];
 
   for (let i = 0; i < rawArgs.length; i += 1) {
     const a = rawArgs[i]!;
-    if (a === '--json' || a === '--begin') continue;
+    if (a === '--json' || a === '--begin' || a === '--dated') continue;
     if (a === '--rf') {
       rf = Number(rawArgs[++i]);
     } else if (a === '--ppy') {
       ppy = Number(rawArgs[++i]);
+    } else if (a === '--price') {
+      priceOpt = Number(rawArgs[++i]);
+    } else if (a === '--ytm') {
+      ytmOpt = Number(rawArgs[++i]);
+    } else if (a === '--face') {
+      face = Number(rawArgs[++i]);
+    } else if (a === '--freq') {
+      freq = Number(rawArgs[++i]) as 1 | 2 | 4 | 12;
     } else {
       positional.push(a);
     }
@@ -86,6 +109,17 @@ function main(): void {
       const res = { xirr: r, residualXnpv: residual, cashflows: cfs.length };
       if (jsonMode) process.stdout.write(JSON.stringify(res, null, 2) + '\n');
       else process.stdout.write(`xirr=${r.toFixed(8)} residual=${residual.toExponential(3)}\n`);
+      return;
+    }
+
+    if (cmd === 'roots') {
+      const data = readJsonInput(positional[1], jsonMode);
+      if (!Array.isArray(data)) emitError('expected JSON array of numbers or {date, amount}', jsonMode, 2);
+      const res = datedMode
+        ? findAllXirrRoots(data as DatedCashflow[])
+        : findAllIrrRoots(data as number[]);
+      if (jsonMode) process.stdout.write(JSON.stringify(res, null, 2) + '\n');
+      else process.stdout.write(`signChanges=${res.signChanges} roots=[${res.roots.map((x) => x.toFixed(8)).join(', ')}]\n`);
       return;
     }
 
@@ -121,6 +155,30 @@ function main(): void {
       const solved = rate(nper, pmtVal, pvVal, fvVal, beginMode ? 'begin' : 'end');
       if (jsonMode) process.stdout.write(JSON.stringify({ rate: solved, when: beginMode ? 'begin' : 'end' }, null, 2) + '\n');
       else process.stdout.write(`${solved}\n`);
+      return;
+    }
+
+    if (cmd === 'bond') {
+      if (positional.length < 3 || (priceOpt === undefined && ytmOpt === undefined)) {
+        emitError('usage: cashflow-math bond <couponRate> <periods> (--price <p> | --ytm <y>)', jsonMode, 2);
+      }
+      const spec: BondSpec = {
+        couponRate: Number(positional[1]),
+        periods: Number(positional[2]),
+        faceValue: face,
+        frequency: freq,
+      };
+      const y = ytmOpt !== undefined ? ytmOpt : bondYtm(spec, priceOpt!);
+      const p = priceOpt !== undefined && ytmOpt === undefined ? priceOpt : bondPrice(spec, y);
+      const out = {
+        price: p,
+        ytm: y,
+        macaulayDuration: macaulayDuration(spec, y),
+        modifiedDuration: modifiedDuration(spec, y),
+        convexity: convexity(spec, y),
+      };
+      if (jsonMode) process.stdout.write(JSON.stringify(out, null, 2) + '\n');
+      else process.stdout.write(`price=${out.price.toFixed(4)} ytm=${out.ytm.toFixed(6)} modDur=${out.modifiedDuration.toFixed(4)}\n`);
       return;
     }
 
